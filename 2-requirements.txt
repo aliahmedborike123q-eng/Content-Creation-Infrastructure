@@ -1,0 +1,25 @@
+# مكتبات بايثون المستخدمة في القوالب — كلها مفتوحة المصدر
+# التثبيت: pip install -r requirements.txt
+
+# المونتاج والفيديو
+moviepy>=2.0.0
+Pillow>=10.0.0
+
+# الصوت
+pydub>=0.25.1
+librosa>=0.10.1
+openai-whisper>=20231117
+faster-whisper>=1.0.0
+piper-tts>=1.2.0
+
+# الصور
+rembg>=2.0.50
+diffusers>=0.30.0
+transformers>=4.40.0
+accelerate>=0.30.0
+
+# النصوص والقوالب
+jinja2>=3.1.3
+
+# ملاحظة: torch بيتسطّب لوحده حسب نظامك (CPU أو CUDA):
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
