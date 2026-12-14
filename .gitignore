@@ -1,0 +1,32 @@
+# ملفات ومجلدات مش لازم تتحفظ في المستودع
+
+# بيئة بايثون
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# الإعدادات والمفاتيح (عمرها ما تترفع)
+.env
+*.key
+secrets.json
+
+# مخرجات التشغيل المؤقتة
+output/
+work/
+*.wav
+*.mp3
+*.mp4
+*.srt
+*.ass
+
+# نماذج الذكاء الاصطناعي الكبيرة
+models/
+*.pt
+*.ckpt
+*.onnx
+*.safetensors
+
+# ملفات النظام
+.DS_Store
+Thumbs.db
