@@ -1,0 +1,74 @@
+name: Render preview and optionally publish to Telegram
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Send the demo to the configured Telegram test channel'
+        required: false
+        default: false
+        type: boolean
+  schedule:
+    - cron: '23 10 * * 1'
+      timezone: Africa/Cairo
+permissions: {}
+concurrency:
+  group: media-demo-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Install FFmpeg
+        run: |
+          if ! command -v ffmpeg; then
+            sudo apt-get update -q
+            sudo apt-get install --no-install-recommends -y ffmpeg
+          fi
+      - name: Render the sample clip
+        run: |
+          ffmpeg -hide_banner -loglevel error -nostdin -y \
+            -f lavfi -i 'testsrc2=size=720x1280:rate=24:duration=4' \
+            -an -c:v libx264 -pix_fmt yuv420p -movflags +faststart preview.mp4
+          ffprobe -v error -select_streams v:0 \
+            -show_entries stream=codec_name,width,height -of json preview.mp4
+          test -s preview.mp4
+      - name: Save preview
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: preview-mp4
+          path: preview.mp4
+          if-no-files-found: error
+          retention-days: 7
+  publish-test:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && vars.ALLOW_TELEGRAM_TEST_PUBLISH == 'true' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    needs: render
+    environment: telegram-test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Get preview
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: preview-mp4
+      - name: Send the sample clip only to the configured private test channel
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_TEST_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_TEST_CHAT_ID }}
+        run: |
+          set -euo pipefail
+          [[ "$TELEGRAM_BOT_TOKEN" =~ ^[0-9]+:[a-zA-Z0-9_-]+$ ]] || { echo 'Missing or invalid Telegram test token'; exit 1; }
+          [[ "$TELEGRAM_CHAT_ID" =~ ^-100[0-9]+$ ]] || { echo 'Missing or invalid test channel ID'; exit 1; }
+          umask 077
+          contract=$(mktemp)
+          response=$(mktemp)
+          trap 'rm -f "$contract" "$response"' EXIT
+          printf 'url = "https://api.telegram.org/bot%s/sendVideo"\n' "$TELEGRAM_BOT_TOKEN" > "$contract"
+          if ! curl --silent --fail --connect-timeout 10 --max-time 45 --config "$contract" \
+            --form-string "chat_id=$TELEGRAM_CHAT_ID" --form 'video=@preview.mp4;type=video/mp4' \
+            --form-string 'caption=GitHub Actions test preview' --output "$response"; then
+            echo 'Telegram did not confirm the upload. Check the test channel before rerunning.'
+            exit 1
+          fi
+          jq -e '.ok == true and (.result.message_id | type == "number")' "$response" | grep -qx true
+          echo 'Telegram confirmed the test upload.'
